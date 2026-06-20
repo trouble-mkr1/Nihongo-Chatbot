@@ -1,65 +1,217 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { Plus, Send, MessageSquare } from "lucide-react";
+
+type Message = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+type Chat = {
+  title: string;
+  messages: Message[];
+};
 
 export default function Home() {
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [activeChat, setActiveChat] = useState<number | null>(null);
+  const [userInput, setUserInput] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const createChat = () => {
+    const newChat: Chat = {
+      title: `Chat ${chats.length + 1}`,
+      messages: [],
+    };
+
+    setChats([...chats, newChat]);
+    setActiveChat(chats.length);
+  };
+
+const getAIResponse = async (prompt: string) => {
+  try {
+    setLoading(true);
+
+    const GEMINI_API_URL =
+      "https://generativelanguage.googleapis.com/v1beta/models";
+
+    const MODEL_NAME = "gemini-2.5-flash";
+
+    const API_KEY = "";
+
+    const response = await fetch(
+      `${GEMINI_API_URL}/${MODEL_NAME}:generateContent?key=${API_KEY}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                {
+                  text: `
+You are NihongoTrainer, an expert Japanese language tutor.
+
+For every user message:
+
+1. Answer in Japanese.
+2. Provide English translation.
+3. Explain vocabulary.
+4. Explain grammar if needed.
+
+Format:
+
+🇯🇵 Japanese
+...
+
+🇺🇸 English
+...
+
+Vocabulary
+...
+
+Grammar Notes
+...
+
+User Question:
+${prompt}
+                  `,
+                },
+              ],
+            },
+          ],
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    console.log(data);
+
+    const content =
+      data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+      "No response received.";
+
+    return content;
+  } catch (error) {
+    console.error(error);
+    return "Error communicating with Gemini.";
+  } finally {
+    setLoading(false);
+  }
+};
+
+
+
+  const sendMessage = async () => {
+  if (!userInput.trim() || activeChat === null) return;
+
+  const prompt = userInput;
+
+  const updatedChats = [...chats];
+
+  updatedChats[activeChat].messages.push({
+    role: "user",
+    content: prompt,
+  });
+
+  setChats(updatedChats);
+  setUserInput("");
+
+  const aiResponse = await getAIResponse(prompt);
+
+  updatedChats[activeChat].messages.push({
+    role: "assistant",
+    content: aiResponse,
+  });
+
+  setChats([...updatedChats]);
+
+  
+};
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div className="flex h-screen">
+      {/* Sidebar */}
+      <div className="w-64 bg-slate-900 text-white p-4">
+        <button
+  disabled={loading}
+          onClick={createChat}
+          className="flex items-center gap-2 bg-blue-600 px-4 py-2 rounded w-full hover:bg-blue-500"
+        >
+          <Plus size={18} />
+          New Chat
+        </button>
+
+        <div className="mt-4 space-y-2">
+          {chats.map((chat, index) => (
+            <button
+  disabled={loading}
+              key={index}
+              onClick={() => setActiveChat(index)}
+              className="flex items-center gap-2 w-full p-2 rounded hover:bg-slate-800"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              <MessageSquare size={16} />
+              {chat.title}
+            </button>
+          ))}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </div>
+
+      {/* Main Area */}
+      <div className="flex flex-col flex-1">
+        {/* Header */}
+        <div className="bg-blue-600 text-white p-6 text-center">
+          <h1 className="text-3xl font-bold">NihongoTrainer</h1>
+          <p>Learn Japanese with AI</p>
         </div>
-      </main>
+
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-4 bg-slate-100">
+          {activeChat === null ? (
+            <div className="text-center text-gray-500 mt-10">
+              Create a new chat to begin learning Japanese.
+            </div>
+          ) : (
+            chats[activeChat]?.messages.map((message, index) => (
+              <div
+                key={index}
+                className={`mb-3 p-3 rounded-lg max-w-3xl ${
+                  message.role === "user"
+                    ? "bg-blue-600 text-white ml-auto"
+                    : "bg-white border text-black"
+                }`}
+              >
+                <div className="whitespace-pre-wrap">
+                  {message.content}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Input */}
+        <div className="p-4 border-t bg-white flex gap-2">
+          <input
+            type="text"
+            value={userInput}
+            onChange={(e) => setUserInput(e.target.value)}
+            placeholder="Ask something in English or Japanese..."
+            className="flex-1 border rounded-lg p-3 text-black bg-white outline-none focus:ring-2 focus:ring-blue-400"
+          />
+
+          <button
+  disabled={loading}
+            onClick={sendMessage}
+            className="bg-blue-600 text-white px-4 rounded-lg hover:bg-blue-500"
+          >
+            <Send size={18} />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
